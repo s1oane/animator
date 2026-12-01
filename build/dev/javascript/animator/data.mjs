@@ -83,6 +83,7 @@ export function save_library(drawings) {
 }
 
 function seed_examples() {
+  storage_set(legacy_cleanup_key, "done");
   save_library($examples.all);
   let $ = $examples.all;
   if ($ instanceof $Empty) {

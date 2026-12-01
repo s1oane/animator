@@ -32,7 +32,7 @@ export function startPixelEditor(loadDrawings, saveCurrent) {
       <div class="pr-brand"><span class="pr-mark" aria-hidden="true"></span> Animator</div>
       <div class="pe-links">
         <a class="pr-editor-link" data-code-editor>Edit code</a>
-        <a class="pr-editor-link" href="?">Pixel Reveal <span aria-hidden="true">↗</span></a>
+        <a class="pr-editor-link" href="?mode=pixel-reveal">Pixel Reveal <span aria-hidden="true">↗</span></a>
       </div>
     </header>
     <main class="pe-main">

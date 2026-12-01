@@ -189,13 +189,10 @@ fn apply_path_source(
   restart: Bool,
 ) -> #(Model, Effect(Msg)) {
   case run_source(model.shape_slider, source) {
-    Ok(paths) -> {
-      let effect = case restart {
-        True -> animate_paths(paths, model.speed)
-        False -> update_drawing(paths)
-      }
-      #(Model(..model, errors: [], source: source), effect)
-    }
+    Ok(paths) -> #(
+      Model(..model, errors: [], source: source),
+      animate_paths(paths, model.speed, restart),
+    )
     Error(msgs) -> #(
       Model(..model, errors: msgs, source: source),
       stop_animation(),
@@ -276,7 +273,7 @@ fn open_drawing(model: Model, name: String) -> #(Model, Effect(Msg)) {
 }
 
 fn create_drawing(model: Model) -> #(Model, Effect(Msg)) {
-  let name = string.trim(data.prompt_drawing_name())
+  let name = string.trim(data.prompt_drawing_name(model.current))
   case name {
     "" -> #(model, effect.none())
     name ->
@@ -344,6 +341,7 @@ fn view_drawing_select(model: Model) -> Element(Msg) {
     })
   html.select(
     [
+      attr.id("drawing-select"),
       attr.class("drawing-select"),
       attr.attribute("data-test-id", "drawing-select"),
       attr.value(model.current),
@@ -416,7 +414,7 @@ fn view_error_popup(model: Model) -> Element(Msg) {
 fn view_anim(model: Model) -> Element(Msg) {
   html.div([attr.class("canvas-area")], [
     view_reveal_code(model),
-    html.a([attr.class("pixel-reveal-link"), attr.href("?")], [
+    html.a([attr.class("pixel-reveal-link"), attr.href("?mode=pixel-reveal")], [
       html.text("Pixel Reveal ↗"),
     ]),
     html.canvas([attr.id("animation-canvas"), attr.class("canvas")]),
@@ -479,18 +477,16 @@ fn parse_speed(v: String) -> Result(Float, Nil) {
   }
 }
 
-/// Convert paths and push them to the canvas, restarting playback from the start.
-fn animate_paths(paths: List(Path), speed: Float) -> Effect(Msg) {
+/// Replace the canvas drawing at the chosen speed. Shape changes keep the clock.
+fn animate_paths(paths: List(Path), speed: Float, restart: Bool) -> Effect(Msg) {
   effect.from(fn(_dispatch) {
     render.set_drawing(render_paths(paths))
-    render.reset_clock()
+    case restart {
+      True -> render.reset_clock()
+      False -> Nil
+    }
     render.set_speed(speed)
   })
-}
-
-/// Replace the drawing without resetting the clock (e.g. shape slider drag).
-fn update_drawing(paths: List(Path)) -> Effect(Msg) {
-  effect.from(fn(_dispatch) { render.set_drawing(render_paths(paths)) })
 }
 
 /// Clear the canvas and pause so a broken program does not keep animating.

@@ -165,26 +165,19 @@ function render_paths(paths) {
 }
 
 /**
- * Replace the drawing without resetting the clock (e.g. shape slider drag).
+ * Replace the canvas drawing at the chosen speed. Shape changes keep the clock.
  * 
  * @ignore
  */
-function update_drawing(paths) {
-  return $effect.from(
-    (_) => { return $render.set_drawing(render_paths(paths)); },
-  );
-}
-
-/**
- * Convert paths and push them to the canvas, restarting playback from the start.
- * 
- * @ignore
- */
-function animate_paths(paths, speed) {
+function animate_paths(paths, speed, restart) {
   return $effect.from(
     (_) => {
       $render.set_drawing(render_paths(paths));
-      $render.reset_clock();
+      if (restart) {
+        $render.reset_clock();
+      } else {
+        undefined;
+      }
       return $render.set_speed(speed);
     },
   );
@@ -213,13 +206,6 @@ function apply_path_source(model, source, restart) {
   let $ = run_source(model.shape_slider, source);
   if ($ instanceof Ok) {
     let paths = $[0];
-    let _block;
-    if (restart) {
-      _block = animate_paths(paths, model.speed);
-    } else {
-      _block = update_drawing(paths);
-    }
-    let effect = _block;
     return [
       new Model(
         source,
@@ -230,7 +216,7 @@ function apply_path_source(model, source, restart) {
         model.drawings,
         model.current,
       ),
-      effect,
+      animate_paths(paths, model.speed, restart),
     ];
   } else {
     let msgs = $[0];
@@ -506,7 +492,7 @@ function open_pixel_drawing(model, name) {
 }
 
 function create_drawing(model) {
-  let name = $string.trim($data.prompt_drawing_name());
+  let name = $string.trim($data.prompt_drawing_name(model.current));
   if (name === "") {
     return [model, $effect.none()];
   } else {
@@ -779,7 +765,7 @@ function view_anim(model) {
         $html.a(
           listPrepend(
             $attr.class$("pixel-reveal-link"),
-            listPrepend($attr.href("?"), $List$Empty$const),
+            listPrepend($attr.href("?mode=pixel-reveal"), $List$Empty$const),
           ),
           listPrepend($html.text("Pixel Reveal ↗"), $List$Empty$const),
         ),
@@ -950,14 +936,17 @@ function view_drawing_select(model) {
   );
   return $html.select(
     listPrepend(
-      $attr.class$("drawing-select"),
+      $attr.id("drawing-select"),
       listPrepend(
-        $attr.attribute("data-test-id", "drawing-select"),
+        $attr.class$("drawing-select"),
         listPrepend(
-          $attr.value(model.current),
+          $attr.attribute("data-test-id", "drawing-select"),
           listPrepend(
-            $event.on_change((var0) => { return new SelectDrawing(var0); }),
-            $List$Empty$const,
+            $attr.value(model.current),
+            listPrepend(
+              $event.on_change((var0) => { return new SelectDrawing(var0); }),
+              $List$Empty$const,
+            ),
           ),
         ),
       ),
@@ -1042,15 +1031,15 @@ export function main() {
           "let_assert",
           FILEPATH,
           "app",
-          537,
+          533,
           "main",
           "Pattern match failed, no pattern matched the value.",
           {
             value: $2,
-            start: 16969,
-            end: 17018,
-            pattern_start: 16980,
-            pattern_end: 16985
+            start: 16802,
+            end: 16851,
+            pattern_start: 16813,
+            pattern_end: 16818
           }
         )
       }

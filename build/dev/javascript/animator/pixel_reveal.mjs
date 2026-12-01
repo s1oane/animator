@@ -59,7 +59,7 @@ function starRating(stars) {
 }
 
 export function startPixelReveal() {
-  if (new URLSearchParams(window.location.search).get("mode") === "animator") {
+  if (new URLSearchParams(window.location.search).get("mode") !== "pixel-reveal") {
     return false;
   }
 

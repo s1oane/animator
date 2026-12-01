@@ -36,7 +36,11 @@ export function storageSet(key, value) {
 }
 
 // Ask the user to name a new drawing; "" (empty string) means they cancelled.
-export function promptDrawingName() {
+export function promptDrawingName(current) {
+  // The empty option opens the prompt. Keep the actual drawing selected until
+  // the app has a new drawing to show.
+  const menu = document.getElementById("drawing-select");
+  if (menu) menu.value = current;
   const name = window.prompt("Name for the new drawing:");
   return name === null ? "" : name;
 }

@@ -23,7 +23,7 @@ pub fn storage_set(key: String, value: String) -> Nil
 /// Prompt the user to name a new drawing; "" (empty string) means they
 /// cancelled or left it blank.
 @external(javascript, "./data_ffi.mjs", "promptDrawingName")
-pub fn prompt_drawing_name() -> String
+pub fn prompt_drawing_name(current: String) -> String
 
 // ── Storage layout ────────────────────────────────────────────────────────────
 //
@@ -88,6 +88,7 @@ fn clean_up_legacy_animals(names: List(String)) -> List(String) {
 }
 
 fn seed_examples() -> List(#(String, String)) {
+  storage_set(legacy_cleanup_key, "done")
   save_library(examples.all)
   case examples.all {
     [#(name, _), ..] -> save_current(name)
