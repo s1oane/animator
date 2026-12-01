@@ -1,0 +1,3 @@
+-record(line, {
+    size :: integer()
+}).
