@@ -16,6 +16,7 @@ let cmView = null; // the live EditorView, or null when no editor is mounted
 let cmOnChange = null; // Gleam callback: receives the document text on every edit
 let cmModulePromise = null; // cached import of the CodeMirror bundle
 let cmObserver = null; // watches the page for a replaced mount node (see reattachEditor)
+let mountRequest = 0;
 
 // Lezer highlight-tag → token-name mapping for our hand-written Gleam tokenizer.
 // (The grammar itself is small enough that a StreamLanguage tokenizer is simpler
@@ -161,6 +162,7 @@ function reattachEditor() {
 }
 
 export function mountEditor(initialText, onChange) {
+  const request = ++mountRequest;
   // Tear down any editor from a previous drawing first, so mounting is
   // self-contained: switching drawings just calls this again.
   if (cmView) {
@@ -178,6 +180,7 @@ export function mountEditor(initialText, onChange) {
     if (!mount) return; // editor closed before the node ever appeared
     loadCodeMirror()
       .then((CM) => {
+        if (request !== mountRequest) return;
         const el = document.getElementById("code-editor");
         if (!el) return; // editor was closed before CodeMirror finished loading
         el.innerHTML = "";

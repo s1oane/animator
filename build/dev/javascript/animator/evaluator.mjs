@@ -338,58 +338,16 @@ export const constructors = /* @__PURE__ */ listPrepend(
     ],
     listPrepend(
       [
-        "Circle",
+        "Path",
         /* @__PURE__ */ listPrepend(
-          "center",
-          listPrepend("radius", $List$Empty$const),
+          "shape",
+          listPrepend(
+            "start",
+            listPrepend("end", listPrepend("thickness", $List$Empty$const)),
+          ),
         ),
       ],
-      listPrepend(
-        [
-          "Curve",
-          /* @__PURE__ */ listPrepend(
-            "a",
-            listPrepend(
-              "b",
-              listPrepend("c", listPrepend("d", $List$Empty$const)),
-            ),
-          ),
-        ],
-        listPrepend(
-          [
-            "Fill",
-            /* @__PURE__ */ listPrepend(
-              "shape",
-              listPrepend("color", $List$Empty$const),
-            ),
-          ],
-          listPrepend(
-            [
-              "Ink",
-              /* @__PURE__ */ listPrepend(
-                "shape",
-                listPrepend("color", $List$Empty$const),
-              ),
-            ],
-            listPrepend(
-              [
-                "Path",
-                /* @__PURE__ */ listPrepend(
-                  "shape",
-                  listPrepend(
-                    "start",
-                    listPrepend(
-                      "end",
-                      listPrepend("thickness", $List$Empty$const),
-                    ),
-                  ),
-                ),
-              ],
-              $List$Empty$const,
-            ),
-          ),
-        ),
-      ),
+      $List$Empty$const,
     ),
   ),
 );

@@ -35,6 +35,15 @@ const names_key = "animator.drawing-names"
 
 const current_key = "animator.current-drawing"
 
+// These titles were used by the earlier vector animal drawings.
+const legacy_animals = [
+  "snake", "rabbit", "cat", "elephant", "dog", "capybara", "axolotl",
+  "platypus", "red_panda", "otter", "manul", "tarsier", "quokka",
+  "przewalski_horse", "aye_aye",
+]
+
+const legacy_cleanup_key = "animator.legacy-animal-library-cleanup"
+
 fn drawing_key(name: String) -> String {
   "animator.drawing." <> name
 }
@@ -50,7 +59,7 @@ pub fn load_library() -> List(#(String, String)) {
         string.split(names_blob, "\n")
         |> list.filter(fn(name) { name != "" })
       let loaded =
-        list.filter_map(names, fn(name) {
+        list.filter_map(clean_up_legacy_animals(names), fn(name) {
           storage_get(drawing_key(name))
           |> result.map(fn(source) { #(name, source) })
         })
@@ -58,6 +67,22 @@ pub fn load_library() -> List(#(String, String)) {
         [] -> seed_examples()
         _ -> loaded
       }
+    }
+  }
+}
+
+fn clean_up_legacy_animals(names: List(String)) -> List(String) {
+  case storage_get(legacy_cleanup_key) {
+    Ok(_) -> names
+    Error(_) -> {
+      let remaining =
+        list.filter(names, fn(name) { !list.contains(legacy_animals, name) })
+      case remaining == names {
+        True -> Nil
+        False -> save_names(remaining)
+      }
+      storage_set(legacy_cleanup_key, "done")
+      remaining
     }
   }
 }

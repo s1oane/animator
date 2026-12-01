@@ -1,0 +1,37 @@
+Create a pixel art guessing game using the existing animator.
+
+Game Loop:
+The animator gradually creates a pixel art illustration. Individual pixels are revealed over time.
+Each illustration is stored in the editor. New illustrations can be added and old illustrations can be edited.
+An input field below the illustration allows the player to guess what the illustration is at any point during or after the animation.
+The earlier the player guesses correctly, the more points they receive.
+Once the player guesses correctly, the remainder of the illustration and correct answer is shown.
+After five rounds, the game ends and displays the player's total score with an option to play again.
+
+Pixel Art:
+All illustrations should show simple, recognizable objects.
+Use 16×16 or 24×24 grids.
+Use a cute, retro video game aesthetic
+
+Animation:
+Reveal individual pixels in a randomized order at even intervals.
+Display a progress bar showing the percentage of the illustration revealed.
+Each illustration should take 20 seconds to complete.
+
+Scoring:
+Each round is worth a maximum of 5 stars
+The stars decrease as more pixels are revealed.
+Accept guesses with different capitalization or whitespace (or common alternative names and plural forms)
+The final score is the average of guesses’ scores.
+
+User Interface:
+A title screen with a play button.
+A game screen with an illustration and input field
+A final results screen with the total score, completed illustrations, and a play-again button.
+Use a warm off-white background and muted pastel accent colors
+
+Other:
+Reuse the animator's existing drawing functions, animation system, and rendering system.
+Add a pixel art editor to add new drawings.
+Represent pixel art as drawings visible in the editor. Use grid data.
+

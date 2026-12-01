@@ -15,7 +15,7 @@ import {
 } from "./gleam.mjs";
 import * as $limits from "./limits.mjs";
 import * as $shape from "./shape.mjs";
-import { Circle, Curve, Fill, Ink, Line, Outline, Path, Point } from "./shape.mjs";
+import { Line, Path, Point } from "./shape.mjs";
 
 function to_point(v) {
   if (v instanceof VData) {
@@ -53,217 +53,31 @@ function to_shape(v) {
   if (v instanceof VData) {
     let $ = v.fields;
     if ($ instanceof $Empty) {
-      if (v.tag === "Outline") {
-        let pts = $;
+      return new Error(
+        new BadDrawing("a Path's shape must be a recognized shape"),
+      );
+    } else {
+      let $1 = $.tail;
+      if ($1 instanceof $Empty) {
+        return new Error(
+          new BadDrawing("a Path's shape must be a recognized shape"),
+        );
+      } else if ($1.tail instanceof $Empty && v.tag === "Line") {
+        let start = $.head;
+        let end = $1.head;
         return $result.try$(
-          $list.try_map(pts, to_point),
-          (ps) => {
-            let $1 = $list.length(ps) < 3;
-            if ($1) {
-              return new Error(
-                new BadDrawing("outline needs at least 3 points"),
-              );
-            } else {
-              return new Ok(new Outline(ps));
-            }
+          to_point(start),
+          (a) => {
+            return $result.try$(
+              to_point(end),
+              (b) => { return new Ok(new Line(a, b)); },
+            );
           },
         );
       } else {
         return new Error(
           new BadDrawing("a Path's shape must be a recognized shape"),
         );
-      }
-    } else {
-      let $1 = $.tail;
-      if ($1 instanceof $Empty) {
-        if (v.tag === "Outline") {
-          let pts = $;
-          return $result.try$(
-            $list.try_map(pts, to_point),
-            (ps) => {
-              let $2 = $list.length(ps) < 3;
-              if ($2) {
-                return new Error(
-                  new BadDrawing("outline needs at least 3 points"),
-                );
-              } else {
-                return new Ok(new Outline(ps));
-              }
-            },
-          );
-        } else {
-          return new Error(
-            new BadDrawing("a Path's shape must be a recognized shape"),
-          );
-        }
-      } else {
-        let $2 = $1.tail;
-        if ($2 instanceof $Empty) {
-          let $3 = v.tag;
-          if ($3 === "Line") {
-            let start = $.head;
-            let end = $1.head;
-            return $result.try$(
-              to_point(start),
-              (a) => {
-                return $result.try$(
-                  to_point(end),
-                  (b) => { return new Ok(new Line(a, b)); },
-                );
-              },
-            );
-          } else if ($3 === "Circle") {
-            let $4 = $1.head;
-            if ($4 instanceof VInt) {
-              let center = $.head;
-              let radius = $4[0];
-              return $result.try$(
-                to_point(center),
-                (c) => { return new Ok(new Circle(c, $int.to_float(radius))); },
-              );
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            }
-          } else if ($3 === "Outline") {
-            let pts = $;
-            return $result.try$(
-              $list.try_map(pts, to_point),
-              (ps) => {
-                let $4 = $list.length(ps) < 3;
-                if ($4) {
-                  return new Error(
-                    new BadDrawing("outline needs at least 3 points"),
-                  );
-                } else {
-                  return new Ok(new Outline(ps));
-                }
-              },
-            );
-          } else if ($3 === "Fill") {
-            let $4 = $1.head;
-            if ($4 instanceof VInt) {
-              let inner = $.head;
-              let color = $4[0];
-              return $result.try$(
-                to_shape(inner),
-                (s) => { return new Ok(new Fill(s, color)); },
-              );
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            }
-          } else if ($3 === "Ink") {
-            let $4 = $1.head;
-            if ($4 instanceof VInt) {
-              let inner = $.head;
-              let color = $4[0];
-              return $result.try$(
-                to_shape(inner),
-                (s) => { return new Ok(new Ink(s, color)); },
-              );
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            }
-          } else {
-            return new Error(
-              new BadDrawing("a Path's shape must be a recognized shape"),
-            );
-          }
-        } else {
-          let $3 = $2.tail;
-          if ($3 instanceof $Empty) {
-            if (v.tag === "Outline") {
-              let pts = $;
-              return $result.try$(
-                $list.try_map(pts, to_point),
-                (ps) => {
-                  let $4 = $list.length(ps) < 3;
-                  if ($4) {
-                    return new Error(
-                      new BadDrawing("outline needs at least 3 points"),
-                    );
-                  } else {
-                    return new Ok(new Outline(ps));
-                  }
-                },
-              );
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            }
-          } else if ($3.tail instanceof $Empty) {
-            let $4 = v.tag;
-            if ($4 === "Curve") {
-              let a = $.head;
-              let b = $1.head;
-              let c = $2.head;
-              let d = $3.head;
-              return $result.try$(
-                to_point(a),
-                (p0) => {
-                  return $result.try$(
-                    to_point(b),
-                    (p1) => {
-                      return $result.try$(
-                        to_point(c),
-                        (p2) => {
-                          return $result.try$(
-                            to_point(d),
-                            (p3) => { return new Ok(new Curve(p0, p1, p2, p3)); },
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              );
-            } else if ($4 === "Outline") {
-              let pts = $;
-              return $result.try$(
-                $list.try_map(pts, to_point),
-                (ps) => {
-                  let $5 = $list.length(ps) < 3;
-                  if ($5) {
-                    return new Error(
-                      new BadDrawing("outline needs at least 3 points"),
-                    );
-                  } else {
-                    return new Ok(new Outline(ps));
-                  }
-                },
-              );
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            }
-          } else if (v.tag === "Outline") {
-            let pts = $;
-            return $result.try$(
-              $list.try_map(pts, to_point),
-              (ps) => {
-                let $4 = $list.length(ps) < 3;
-                if ($4) {
-                  return new Error(
-                    new BadDrawing("outline needs at least 3 points"),
-                  );
-                } else {
-                  return new Ok(new Outline(ps));
-                }
-              },
-            );
-          } else {
-            return new Error(
-              new BadDrawing("a Path's shape must be a recognized shape"),
-            );
-          }
-        }
       }
     }
   } else {

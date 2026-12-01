@@ -37,6 +37,19 @@ pub fn set_speed(rate: Float) -> Nil
 @external(javascript, "./canvas.mjs", "resetClock")
 pub fn reset_clock() -> Nil
 
+/// Report how many of `starts` the clock has reached, again whenever that
+/// count changes. Passing a new list replaces the previous watcher.
+@external(javascript, "./canvas.mjs", "watchReveal")
+pub fn watch_reveal(starts: List(Float), on_count: fn(Int) -> Nil) -> Nil
+
+/// Stop reporting reveal progress. The drawing keeps playing.
+@external(javascript, "./canvas.mjs", "unwatchReveal")
+pub fn unwatch_reveal() -> Nil
+
+/// Show every path in the current drawing immediately.
+@external(javascript, "./canvas.mjs", "finishDrawing")
+pub fn finish_drawing() -> Nil
+
 pub fn render_path(path: Path, color: String) -> RenderPath {
   case path.shape {
     Line(a, b) ->

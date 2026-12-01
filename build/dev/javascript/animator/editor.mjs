@@ -131,40 +131,10 @@ function functions() {
           ),
           listPrepend(
             new RefEntry(
-              "Circle(center: Point, radius: Int)",
-              "a circular outline (small + thick ≈ a dot)",
+              "Path(shape, start: Int, end: Int, thickness: Int)",
+              "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
             ),
-            listPrepend(
-              new RefEntry(
-                "Curve(a: Point, b: Point, c: Point, d: Point)",
-                "a cubic curve from a to d (b, c are handles)",
-              ),
-              listPrepend(
-                new RefEntry(
-                  "outline([Point, ...])",
-                  "a smooth closed silhouette through the points, in order",
-                ),
-                listPrepend(
-                  new RefEntry(
-                    "Fill(shape, color: Int)",
-                    "a filled shape; color is a palette index",
-                  ),
-                  listPrepend(
-                    new RefEntry(
-                      "Ink(shape, color: Int)",
-                      "a stroked shape; 0 is the dark outline",
-                    ),
-                    listPrepend(
-                      new RefEntry(
-                        "Path(shape, start: Int, end: Int, thickness: Int)",
-                        "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
-                      ),
-                      $List$Empty$const,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            $List$Empty$const,
           ),
         ),
       ),

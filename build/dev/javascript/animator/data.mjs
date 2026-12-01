@@ -11,9 +11,11 @@ import * as $examples from "./examples.mjs";
 import {
   Ok,
   Error,
+  toList,
   Empty as $Empty,
   List$Empty$const as $List$Empty$const,
   prepend as listPrepend,
+  isEqual,
 } from "./gleam.mjs";
 
 export { prompt_drawing_name, storage_get, storage_set };
@@ -21,6 +23,26 @@ export { prompt_drawing_name, storage_get, storage_set };
 const current_key = "animator.current-drawing";
 
 const names_key = "animator.drawing-names";
+
+const legacy_cleanup_key = "animator.legacy-animal-library-cleanup";
+
+const legacy_animals = /* @__PURE__ */ toList([
+  "snake",
+  "rabbit",
+  "cat",
+  "elephant",
+  "dog",
+  "capybara",
+  "axolotl",
+  "platypus",
+  "red_panda",
+  "otter",
+  "manul",
+  "tarsier",
+  "quokka",
+  "przewalski_horse",
+  "aye_aye",
+]);
 
 function drawing_key(name) {
   return "animator.drawing." + name;
@@ -72,6 +94,26 @@ function seed_examples() {
   return $examples.all;
 }
 
+function clean_up_legacy_animals(names) {
+  let $ = storage_get(legacy_cleanup_key);
+  if ($ instanceof Ok) {
+    return names;
+  } else {
+    let remaining = $list.filter(
+      names,
+      (name) => { return !$list.contains(legacy_animals, name); },
+    );
+    let $1 = isEqual(remaining, names);
+    if ($1) {
+      undefined;
+    } else {
+      save_names(remaining);
+    }
+    storage_set(legacy_cleanup_key, "done");
+    return remaining;
+  }
+}
+
 /**
  * Load the library from localStorage, or seed it from examples.all the first time.
  */
@@ -84,7 +126,7 @@ export function load_library() {
     _block = $list.filter(_pipe, (name) => { return name !== ""; });
     let names = _block;
     let loaded = $list.filter_map(
-      names,
+      clean_up_legacy_animals(names),
       (name) => {
         let _pipe$1 = storage_get(drawing_key(name));
         return $result.map(_pipe$1, (source) => { return [name, source]; });

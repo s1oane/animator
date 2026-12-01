@@ -483,64 +483,39 @@ function builtin_random(args) {
   }
 }
 
-function builtin_outline(args) {
-  if (args instanceof $Empty) {
-    return expects("outline", "a list of points");
-  } else if (args.tail instanceof $Empty) {
-    let $ = args.head;
-    if ($ instanceof VList) {
-      let pts = $[0];
-      return new Ok(new VData("Outline", pts));
-    } else {
-      return expects("outline", "a list of points");
-    }
-  } else {
-    return expects("outline", "a list of points");
-  }
-}
-
 function builtins() {
   return $dict.from_list(
     listPrepend(
-      builtin("outline", 1, builtin_outline),
+      builtin("random", 2, builtin_random),
       listPrepend(
-        builtin("random", 2, builtin_random),
+        builtin("abs", 1, builtin_abs),
         listPrepend(
-          builtin("abs", 1, builtin_abs),
+          builtin("==", 2, builtin_eq),
           listPrepend(
-            builtin("==", 2, builtin_eq),
+            builtin("!=", 2, builtin_not_eq),
             listPrepend(
-              builtin("!=", 2, builtin_not_eq),
+              bool_op("&&", (x, y) => { return x && y; }),
               listPrepend(
-                bool_op("&&", (x, y) => { return x && y; }),
+                bool_op("||", (x, y) => { return x || y; }),
                 listPrepend(
-                  bool_op("||", (x, y) => { return x || y; }),
+                  int_op("+", (x, y) => { return x + y; }),
                   listPrepend(
-                    int_op("+", (x, y) => { return x + y; }),
+                    int_op("-", (x, y) => { return x - y; }),
                     listPrepend(
-                      int_op("-", (x, y) => { return x - y; }),
+                      int_op("*", (x, y) => { return x * y; }),
                       listPrepend(
-                        int_op("*", (x, y) => { return x * y; }),
+                        int_op("/", (x, y) => { return divideInt(x, y); }),
                         listPrepend(
-                          int_op("/", (x, y) => { return divideInt(x, y); }),
+                          int_op("%", (x, y) => { return remainderInt(x, y); }),
                           listPrepend(
-                            int_op(
-                              "%",
-                              (x, y) => { return remainderInt(x, y); },
-                            ),
+                            int_cmp("<", (x, y) => { return x < y; }),
                             listPrepend(
-                              int_cmp("<", (x, y) => { return x < y; }),
+                              int_cmp(">", (x, y) => { return x > y; }),
                               listPrepend(
-                                int_cmp(">", (x, y) => { return x > y; }),
+                                int_cmp("<=", (x, y) => { return x <= y; }),
                                 listPrepend(
-                                  int_cmp("<=", (x, y) => { return x <= y; }),
-                                  listPrepend(
-                                    int_cmp(">=", (x, y) => { return x >= y; }),
-                                    $list.append(
-                                      constructors(),
-                                      list_builtins(),
-                                    ),
-                                  ),
+                                  int_cmp(">=", (x, y) => { return x >= y; }),
+                                  $list.append(constructors(), list_builtins()),
                                 ),
                               ),
                             ),

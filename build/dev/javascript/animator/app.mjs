@@ -22,8 +22,12 @@ import {
   prepend as listPrepend,
   CustomType as $CustomType,
   makeError,
+  isEqual,
 } from "./gleam.mjs";
 import * as $parser from "./parser.mjs";
+import { startPixelEditor as start_pixel_editor } from "./pixel_editor.mjs";
+import * as $pixel_program from "./pixel_program.mjs";
+import { startPixelReveal as start_pixel_reveal } from "./pixel_reveal.mjs";
 import * as $render from "./render.mjs";
 import * as $shape from "./shape.mjs";
 
@@ -99,6 +103,17 @@ export const Msg$SelectDrawing = ($0) => new SelectDrawing($0);
 export const Msg$isSelectDrawing = (value) => value instanceof SelectDrawing;
 export const Msg$SelectDrawing$0 = (value) => value[0];
 
+export class SavePixelDrawing extends $CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+export const Msg$SavePixelDrawing = ($0) => new SavePixelDrawing($0);
+export const Msg$isSavePixelDrawing = (value) =>
+  value instanceof SavePixelDrawing;
+export const Msg$SavePixelDrawing$0 = (value) => value[0];
+
 export class ToggleCode extends $CustomType {}
 export const Msg$ToggleCode$const = new ToggleCode();
 export const Msg$ToggleCode = () => Msg$ToggleCode$const;
@@ -115,7 +130,7 @@ export const public_url = "";
 /**
  * Set to True if you would like your app's URL included in the course gallery.
  */
-export const include_app_in_gallery = false;
+export const include_app_in_gallery = true;
 
 /**
  * A link to your video from Problem 14, which anyone with the link can watch.
@@ -125,7 +140,7 @@ export const video_url = "";
 /**
  * Set to True if you would like your video included in the course gallery.
  */
-export const include_video_in_gallery = false;
+export const include_video_in_gallery = true;
 
 /**
  * Clear the canvas and pause so a broken program does not keep animating.
@@ -194,7 +209,7 @@ function run_source(shape_slider, source) {
   }
 }
 
-function apply_source(model, source, restart) {
+function apply_path_source(model, source, restart) {
   let $ = run_source(model.shape_slider, source);
   if ($ instanceof Ok) {
     let paths = $[0];
@@ -234,19 +249,75 @@ function apply_source(model, source, restart) {
   }
 }
 
+function is_pixel_drawing(model) {
+  return $string.starts_with(model.current, "pixel:") && (isEqual(
+    $data.source_of(model.drawings, model.current),
+    new Error(undefined)
+  ));
+}
+
+function apply_source(model, source, restart) {
+  let $ = is_pixel_drawing(model);
+  if ($) {
+    let $1 = $pixel_program.evaluate(source);
+    if ($1 instanceof Ok) {
+      let grid = $1[0];
+      return [
+        new Model(
+          source,
+          model.code_open,
+          $List$Empty$const,
+          model.shape_slider,
+          model.speed,
+          model.drawings,
+          model.current,
+        ),
+        $effect.from((_) => { return $pixel_program.render_grid(grid); }),
+      ];
+    } else {
+      let message = $1[0];
+      return [
+        new Model(
+          source,
+          model.code_open,
+          listPrepend(message, $List$Empty$const),
+          model.shape_slider,
+          model.speed,
+          model.drawings,
+          model.current,
+        ),
+        stop_animation(),
+      ];
+    }
+  } else {
+    return apply_path_source(model, source, restart);
+  }
+}
+
 export function init(_) {
   let drawings = $data.load_library();
-  let current = $data.load_current(drawings);
   let _block;
-  let $ = $data.source_of(drawings, current);
-  if ($ instanceof Ok) {
-    let s = $[0];
-    _block = s;
+  let $1 = $pixel_program.selection();
+  if ($1 === "") {
+    let current = $data.load_current(drawings);
+    $data.save_current(current);
+    let _block$1;
+    let $2 = $data.source_of(drawings, current);
+    if ($2 instanceof Ok) {
+      let s = $2[0];
+      _block$1 = s;
+    } else {
+      _block$1 = default_code;
+    }
+    let source = _block$1;
+    _block = [current, source];
   } else {
-    _block = default_code;
+    let current = $1;
+    _block = [current, $pixel_program.source(current)];
   }
-  let source = _block;
-  $data.save_current(current);
+  let $ = _block;
+  let current = $[0];
+  let source = $[1];
   let model = new Model(
     source,
     true,
@@ -256,9 +327,9 @@ export function init(_) {
     drawings,
     current,
   );
-  let $1 = apply_source(model, source, true);
-  let model$1 = $1[0];
-  let run_effect = $1[1];
+  let $2 = apply_source(model, source, true);
+  let model$1 = $2[0];
+  let run_effect = $2[1];
   return [
     model$1,
     $effect.batch(
@@ -270,15 +341,98 @@ export function init(_) {
   ];
 }
 
+function select_pixel(value) {
+  return $effect.from((_) => { return $pixel_program.select(value); });
+}
+
+function save_pixel_drawing(model, as_copy) {
+  let $ = is_pixel_drawing(model);
+  if ($) {
+    let $1 = $pixel_program.evaluate(model.source);
+    if ($1 instanceof Ok) {
+      let grid = $1[0];
+      let $2 = $pixel_program.save(model.current, model.source, grid, as_copy);
+      if ($2 instanceof Ok) {
+        let name = $2[0];
+        return [
+          new Model(
+            model.source,
+            model.code_open,
+            $List$Empty$const,
+            model.shape_slider,
+            model.speed,
+            model.drawings,
+            name,
+          ),
+          $effect.batch(
+            listPrepend(
+              select_pixel(name),
+              listPrepend(
+                $effect.from(
+                  (_) => { return $pixel_program.render_grid(grid); },
+                ),
+                $List$Empty$const,
+              ),
+            ),
+          ),
+        ];
+      } else {
+        let message = $2[0];
+        return [
+          new Model(
+            model.source,
+            model.code_open,
+            listPrepend(message, $List$Empty$const),
+            model.shape_slider,
+            model.speed,
+            model.drawings,
+            model.current,
+          ),
+          $effect.none(),
+        ];
+      }
+    } else {
+      let message = $1[0];
+      return [
+        new Model(
+          model.source,
+          model.code_open,
+          listPrepend(message, $List$Empty$const),
+          model.shape_slider,
+          model.speed,
+          model.drawings,
+          model.current,
+        ),
+        $effect.none(),
+      ];
+    }
+  } else {
+    return [model, $effect.none()];
+  }
+}
+
+function leave_pixel(model) {
+  let $ = is_pixel_drawing(model);
+  if ($) {
+    return select_pixel("");
+  } else {
+    return $effect.none();
+  }
+}
+
 function open_drawing(model, name) {
-  let drawings = $data.update_drawing(
-    model.drawings,
-    model.current,
-    model.source,
-  );
-  let $ = $data.source_of(drawings, name);
-  if ($ instanceof Ok) {
-    let source = $[0];
+  let _block;
+  let $ = is_pixel_drawing(model);
+  if ($) {
+    _block = model.drawings;
+  } else {
+    _block = $data.update_drawing(model.drawings, model.current, model.source);
+  }
+  let drawings = _block;
+  let reset_selection = leave_pixel(model);
+  let $1 = $data.source_of(drawings, name);
+  if ($1 instanceof Ok) {
+    let source = $1[0];
     $data.save_current(name);
     let model$1 = new Model(
       model.source,
@@ -289,15 +443,18 @@ function open_drawing(model, name) {
       drawings,
       name,
     );
-    let $1 = apply_source(model$1, source, true);
-    let model$2 = $1[0];
-    let run_effect = $1[1];
+    let $2 = apply_source(model$1, source, true);
+    let model$2 = $2[0];
+    let run_effect = $2[1];
     return [
       model$2,
       $effect.batch(
         listPrepend(
-          $editor.mount(source, (var0) => { return new SetCode(var0); }),
-          listPrepend(run_effect, $List$Empty$const),
+          reset_selection,
+          listPrepend(
+            $editor.mount(source, (var0) => { return new SetCode(var0); }),
+            listPrepend(run_effect, $List$Empty$const),
+          ),
         ),
       ),
     ];
@@ -317,6 +474,37 @@ function open_drawing(model, name) {
   }
 }
 
+function open_pixel_drawing(model, name) {
+  let source = $pixel_program.source(name);
+  let $ = apply_source(
+    new Model(
+      model.source,
+      model.code_open,
+      model.errors,
+      model.shape_slider,
+      model.speed,
+      model.drawings,
+      name,
+    ),
+    source,
+    true,
+  );
+  let model$1 = $[0];
+  let render = $[1];
+  return [
+    model$1,
+    $effect.batch(
+      listPrepend(
+        select_pixel(name),
+        listPrepend(
+          $editor.mount(source, (var0) => { return new SetCode(var0); }),
+          listPrepend(render, $List$Empty$const),
+        ),
+      ),
+    ),
+  ];
+}
+
 function create_drawing(model) {
   let name = $string.trim($data.prompt_drawing_name());
   if (name === "") {
@@ -327,6 +515,7 @@ function create_drawing(model) {
     if ($ instanceof Ok) {
       return open_drawing(model, name$1);
     } else {
+      let reset_selection = leave_pixel(model);
       let drawings = $data.add_drawing(model.drawings, name$1, default_code);
       let model$1 = new Model(
         model.source,
@@ -344,8 +533,14 @@ function create_drawing(model) {
         model$2,
         $effect.batch(
           listPrepend(
-            $editor.mount(default_code, (var0) => { return new SetCode(var0); }),
-            listPrepend(run_effect, $List$Empty$const),
+            reset_selection,
+            listPrepend(
+              $editor.mount(
+                default_code,
+                (var0) => { return new SetCode(var0); },
+              ),
+              listPrepend(run_effect, $List$Empty$const),
+            ),
           ),
         ),
       ];
@@ -356,7 +551,14 @@ function create_drawing(model) {
 export function update(model, msg) {
   if (msg instanceof SetCode) {
     let text = msg[0];
-    let drawings = $data.update_drawing(model.drawings, model.current, text);
+    let _block;
+    let $ = is_pixel_drawing(model);
+    if ($) {
+      _block = model.drawings;
+    } else {
+      _block = $data.update_drawing(model.drawings, model.current, text);
+    }
+    let drawings = _block;
     return apply_source(
       new Model(
         model.source,
@@ -405,8 +607,17 @@ export function update(model, msg) {
       return create_drawing(model);
     } else {
       let name = $;
-      return open_drawing(model, name);
+      let $1 = $data.source_of(model.drawings, name);
+      let $2 = $string.starts_with(name, "pixel:");
+      if ($1 instanceof Error && $2) {
+        return open_pixel_drawing(model, name);
+      } else {
+        return open_drawing(model, name);
+      }
     }
+  } else if (msg instanceof SavePixelDrawing) {
+    let as_copy = msg[0];
+    return save_pixel_drawing(model, as_copy);
   } else {
     return [
       new Model(
@@ -565,16 +776,109 @@ function view_anim(model) {
     listPrepend(
       view_reveal_code(model),
       listPrepend(
-        $html.canvas(
+        $html.a(
           listPrepend(
-            $attr.id("animation-canvas"),
-            listPrepend($attr.class$("canvas"), $List$Empty$const),
+            $attr.class$("pixel-reveal-link"),
+            listPrepend($attr.href("?"), $List$Empty$const),
+          ),
+          listPrepend($html.text("Pixel Reveal ↗"), $List$Empty$const),
+        ),
+        listPrepend(
+          $html.canvas(
+            listPrepend(
+              $attr.id("animation-canvas"),
+              listPrepend($attr.class$("canvas"), $List$Empty$const),
+            ),
+          ),
+          listPrepend(
+            (() => {
+              let $ = is_pixel_drawing(model);
+              if ($) {
+                return $element.none();
+              } else {
+                return view_sliders(model);
+              }
+            })(),
+            $List$Empty$const,
           ),
         ),
-        listPrepend(view_sliders(model), $List$Empty$const),
       ),
     ),
   );
+}
+
+function view_pixel_controls(model) {
+  let $ = is_pixel_drawing(model);
+  if ($) {
+    let is_new = model.current === "pixel:";
+    let _block;
+    let $1 = model.source === $pixel_program.source(model.current);
+    if (is_new) {
+      _block = "New pixel drawing";
+    } else if ($1) {
+      _block = "Saved to Pixel Reveal";
+    } else {
+      _block = "Unsaved changes";
+    }
+    let status = _block;
+    return $html.div(
+      listPrepend($attr.class$("pixel-code-tools"), $List$Empty$const),
+      listPrepend(
+        $html.div(
+          listPrepend($attr.class$("pixel-code-actions"), $List$Empty$const),
+          listPrepend(
+            $html.button(
+              listPrepend(
+                $attr.class$("icon-btn"),
+                listPrepend(
+                  $event.on_click(new SavePixelDrawing(false)),
+                  $List$Empty$const,
+                ),
+              ),
+              listPrepend($html.text("Save to game"), $List$Empty$const),
+            ),
+            listPrepend(
+              (() => {
+                if (is_new) {
+                  return $element.none();
+                } else {
+                  return $html.button(
+                    listPrepend(
+                      $attr.class$("icon-btn"),
+                      listPrepend(
+                        $event.on_click(new SavePixelDrawing(true)),
+                        $List$Empty$const,
+                      ),
+                    ),
+                    listPrepend($html.text("Save as new"), $List$Empty$const),
+                  );
+                }
+              })(),
+              listPrepend(
+                $html.a(
+                  listPrepend(
+                    $attr.href($pixel_program.paint_url(model.current)),
+                    $List$Empty$const,
+                  ),
+                  listPrepend($html.text("Paint on grid"), $List$Empty$const),
+                ),
+                $List$Empty$const,
+              ),
+            ),
+          ),
+        ),
+        listPrepend(
+          $html.p(
+            listPrepend($attr.attribute("role", "status"), $List$Empty$const),
+            listPrepend($html.text(status), $List$Empty$const),
+          ),
+          $List$Empty$const,
+        ),
+      ),
+    );
+  } else {
+    return $element.none();
+  }
 }
 
 function view_error_popup(model) {
@@ -627,6 +931,23 @@ function view_drawing_select(model) {
       );
     },
   );
+  let pixel_options = $list.map(
+    $pixel_program.options(),
+    (option) => {
+      let value = option[0];
+      let name = option[1];
+      return $html.option(
+        listPrepend(
+          $attr.value(value),
+          listPrepend(
+            $attr.selected(value === model.current),
+            $List$Empty$const,
+          ),
+        ),
+        name,
+      );
+    },
+  );
   return $html.select(
     listPrepend(
       $attr.class$("drawing-select"),
@@ -644,11 +965,29 @@ function view_drawing_select(model) {
     $list.append(
       options,
       listPrepend(
-        $html.option(
-          listPrepend($attr.value(""), $List$Empty$const),
-          "New drawing…",
+        $html.optgroup(
+          listPrepend($attr.attribute("label", "Pixel art"), $List$Empty$const),
+          pixel_options,
         ),
-        $List$Empty$const,
+        listPrepend(
+          $html.option(
+            listPrepend($attr.value(""), $List$Empty$const),
+            "New drawing…",
+          ),
+          listPrepend(
+            $html.option(
+              listPrepend(
+                $attr.value("pixel:"),
+                listPrepend(
+                  $attr.selected(model.current === "pixel:"),
+                  $List$Empty$const,
+                ),
+              ),
+              "New pixel drawing…",
+            ),
+            $List$Empty$const,
+          ),
+        ),
       ),
     ),
   );
@@ -672,7 +1011,12 @@ export function view(model) {
           $editor.view_panel(
             Msg$ToggleCode$const,
             view_drawing_select(model),
-            view_error_popup(model),
+            $element.fragment(
+              listPrepend(
+                view_error_popup(model),
+                listPrepend(view_pixel_controls(model), $List$Empty$const),
+              ),
+            ),
           ),
           $List$Empty$const,
         ),
@@ -683,24 +1027,34 @@ export function view(model) {
 }
 
 export function main() {
-  let app = $lustre.application(init, update, view);
-  let $ = $lustre.start(app, "#app", undefined);
-  if (!($ instanceof Ok)) {
-    throw makeError(
-      "let_assert",
-      FILEPATH,
-      "app",
-      367,
-      "main",
-      "Pattern match failed, no pattern matched the value.",
-      {
-        value: $,
-        start: 11862,
-        end: 11911,
-        pattern_start: 11873,
-        pattern_end: 11878
+  let $ = start_pixel_reveal();
+  if ($) {
+    return undefined;
+  } else {
+    let $1 = start_pixel_editor($data.load_library, $data.save_current);
+    if ($1) {
+      return undefined;
+    } else {
+      let app = $lustre.application(init, update, view);
+      let $2 = $lustre.start(app, "#app", undefined);
+      if (!($2 instanceof Ok)) {
+        throw makeError(
+          "let_assert",
+          FILEPATH,
+          "app",
+          537,
+          "main",
+          "Pattern match failed, no pattern matched the value.",
+          {
+            value: $2,
+            start: 16853,
+            end: 16902,
+            pattern_start: 16864,
+            pattern_end: 16869
+          }
+        )
       }
-    )
+      return undefined;
+    }
   }
-  return undefined;
 }

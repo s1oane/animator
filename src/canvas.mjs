@@ -4,7 +4,8 @@
 // requestAnimationFrame loop owns the clock and, each frame, reveals a growing
 // prefix of the precomputed points straight to the 2D context. So per frame
 // there is no geometry work and no vdom diffing — just canvas strokes — which
-// is what lets many paths animate at high frames per second.
+// is what lets many paths animate at high frames per second. Pixel paths use
+// the same clock and appear as a whole cell at their scheduled time.
 //
 // Values cross the Gleam/JS boundary directly — no JSON: a Gleam record arrives
 // as an object with named fields, and a Gleam list is iterable.
@@ -12,13 +13,15 @@
 
 let canvas = null;
 let ctx = null;
-// { paths: [{ pts: Float64Array [x0,y0,...], thickness, color, start, end }] }
 let drawing = null;
 let rate = 1; // a multiple of normal speed; negative plays the drawing backward
 let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
 let lastTs = 0;
 let running = false;
 let framesWithoutCanvas = 0;
+let revealStarts = null;
+let revealCb = null;
+let lastRevealCount = -1;
 
 const TENTHS_PER_SECOND = 10;
 // How many frames (about 10 seconds' worth) to wait for the canvas to appear
@@ -28,29 +31,43 @@ const MAX_FRAMES_WITHOUT_CANVAS = 600;
 // Replace the drawing being animated. `pathList` is the List(RenderPath) built
 // by render.gleam; each path's points are packed into a flat Float64Array so
 // the per-frame draw loop touches only contiguous numbers.
-export function setDrawing(pathList) {
-  const paths = [];
-  for (const p of pathList) {
-    const flat = [];
-    for (const q of p.points) flat.push(q.x, q.y);
-    paths.push({
-      pts: new Float64Array(flat),
-      thickness: p.thickness,
-      color: p.color,
-      start: p.start,
-      end: p.end,
-    });
-  }
+export function setDrawing(pathList, onFrame = null) {
+  const paths = preparePaths(pathList);
   // Keep the current clock across drawing swaps: dragging the shape slider on an
   // already-finished drawing shows the new shape complete, rather than restarting.
   // `endClock` is the moment the last path finishes drawing, past which the frame
   // loop holds time still (see frame).
-  drawing = { paths, endClock: drawingEndClock(paths) };
+  drawing = { paths, endClock: drawingEndClock(paths), onFrame };
   if (!running) {
     running = true;
     lastTs = performance.now();
     requestAnimationFrame(frame);
   }
+}
+
+export function pixelPath(x, y, size, color, start = 0) {
+  return { pixel: { x, y, size }, color, start, end: start };
+}
+
+function preparePaths(pathList) {
+  return Array.from(pathList, (path) => {
+    if (path.pixel) return path;
+    const { points, thickness, color, start, end } = path;
+    const flat = [];
+    for (const point of points) flat.push(point.x, point.y);
+    return { pts: new Float64Array(flat), thickness, color, start, end };
+  });
+}
+
+export function drawStill(target, pathList) {
+  render(target, target.getContext("2d"), preparePaths(pathList), Infinity);
+}
+
+export function stopDrawing() {
+  drawing = null;
+  framesWithoutCanvas = 0;
+  canvas = null;
+  ctx = null;
 }
 
 // The clock at which every path has fully drawn — the largest per-path finish
@@ -75,7 +92,48 @@ export function resetClock() {
   clock = 0;
 }
 
+// `starts` is the Gleam list of pixel start times. `onCount` is called with how
+// many of those times the clock has reached, and again only when that count
+// changes. Replaces any previous watcher.
+export function watchReveal(starts, onCount) {
+  revealStarts = [];
+  for (const t of starts) revealStarts.push(t);
+  revealStarts.sort((a, b) => a - b);
+  revealCb = onCount;
+  lastRevealCount = -1;
+  emitReveal();
+}
+
+export function unwatchReveal() {
+  revealStarts = null;
+  revealCb = null;
+  lastRevealCount = -1;
+}
+
+// Jump to the end of the current drawing so every path is on screen at once.
+export function finishDrawing() {
+  if (!drawing || drawing.endClock === Infinity) return;
+  clock = drawing.endClock;
+  lastRevealCount = -1;
+  renderFrame();
+}
+
+function emitReveal() {
+  if (!revealCb || !revealStarts) return;
+  const limit = clock + 1e-4;
+  let count = 0;
+  while (count < revealStarts.length && revealStarts[count] <= limit) count++;
+  if (count !== lastRevealCount) {
+    lastRevealCount = count;
+    revealCb(count);
+  }
+}
+
 function frame(ts) {
+  if (!drawing) {
+    running = false;
+    return;
+  }
   // Cap dt so a backgrounded/paused tab can't jump the clock far ahead.
   const dt = Math.min((ts - lastTs) / 1000, 0.1);
   lastTs = ts;
@@ -86,13 +144,13 @@ function frame(ts) {
   // a finished drawing.
   clock += dt * rate * TENTHS_PER_SECOND;
   clock = clamp(clock, 0, drawing.endClock);
-  render();
+  renderFrame();
   requestAnimationFrame(frame);
 }
 
 // Match the backing store to the element's CSS size (× device pixel ratio) so
 // the drawing stays crisp; only touched when the size actually changes.
-function ensureSize() {
+function ensureSize(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const w = Math.round(canvas.clientWidth * dpr);
   const h = Math.round(canvas.clientHeight * dpr);
@@ -120,9 +178,15 @@ function findCanvas() {
   return true;
 }
 
-function render() {
+function renderFrame() {
   if (!findCanvas()) return;
-  ensureSize();
+  const visible = render(canvas, ctx, drawing.paths, clock);
+  drawing.onFrame?.(visible);
+  emitReveal();
+}
+
+function render(canvas, ctx, paths, time) {
+  ensureSize(canvas);
   const w = canvas.width;
   const h = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -130,31 +194,50 @@ function render() {
   // Draw functions work in a 0..1000 world centred on the origin: scale it to
   // fill the canvas and translate (0, 0) to the middle, so positive coordinates
   // run toward the bottom-right corner.
-  ctx.setTransform(w / 1000, 0, 0, h / 1000, w / 2, h / 2);
+  const scaleX = w / 1000;
+  const scaleY = h / 1000;
+  ctx.setTransform(scaleX, 0, 0, scaleY, w / 2, h / 2);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (const p of drawing.paths) {
-    // Each path is revealed by a parameter u ∈ [0, 1] that advances at a steady
-    // rate. A path is complete once u reaches 1.
-    const u = penU(p);
+  let visible = 0;
+  for (const p of paths) {
     // `u` clamps to 0 both before a path starts and at the very instant it
     // does, so it can't tell "not yet" from "just begun". Gate on the start
     // time instead, so a just-begun path is shown at rest at u = 0
     // rather than staying hidden until the clock advances.
-    if (clock >= p.start) {
-      drawUpToU(p, u);
+    if (time >= p.start) {
+      visible += 1;
+      if (p.pixel) {
+        drawPixel(ctx, p, scaleX, scaleY);
+      } else {
+        drawUpToU(ctx, p, penU(p, time));
+      }
     }
   }
+  return visible;
+}
+
+// Snap both edges to the backing store so adjacent cells share an edge.
+function drawPixel(ctx, { pixel: { x, y, size }, color }, scaleX, scaleY) {
+  const left = Math.round((x + 500) * scaleX);
+  const top = Math.round((y + 500) * scaleY);
+  const right = Math.round((x + size + 500) * scaleX);
+  const bottom = Math.round((y + size + 500) * scaleY);
+  ctx.save();
+  ctx.resetTransform();
+  ctx.fillStyle = color;
+  ctx.fillRect(left, top, right - left, bottom - top);
+  ctx.restore();
 }
 
 // How much of a path is revealed now: its parameter u ∈ [0, 1], advancing
 // linearly from its start time to its end time — 0 before it starts, 1 once
 // done. A path with no positive duration (end ≤ start) appears complete the
 // moment it starts.
-function penU(p) {
+function penU(p, time) {
   const duration = p.end - p.start;
-  if (duration <= 0) return clock >= p.start ? 1 : 0;
-  const u = (clock - p.start) / duration;
+  if (duration <= 0) return 1;
+  const u = (time - p.start) / duration;
   return u < 0 ? 0 : u > 1 ? 1 : u;
 }
 
@@ -164,7 +247,7 @@ function clamp(x, lo, hi) {
 
 // Stroke the first `u` fraction of a path's polyline, interpolating the final
 // partial segment so the curve reveals smoothly rather than a vertex at a time.
-function drawUpToU(p, u) {
+function drawUpToU(ctx, p, u) {
   const pts = p.pts;
   const count = pts.length / 2;
   if (count < 2) return;
