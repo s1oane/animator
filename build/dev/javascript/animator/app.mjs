@@ -125,7 +125,7 @@ const default_code = "fn draw(shape_slider: Int) -> List(Path) {\n  [Path(Line(P
  * Your app's public address, once you've deployed it in Problem 13, such as
  * "https://your-username.github.io/animator/".
  */
-export const public_url = "";
+export const public_url = "https://s1oane.github.io/animator/";
 
 /**
  * Set to True if you would like your app's URL included in the course gallery.
@@ -135,7 +135,7 @@ export const include_app_in_gallery = true;
 /**
  * A link to your video from Problem 14, which anyone with the link can watch.
  */
-export const video_url = "";
+export const video_url = "https://drive.google.com/file/d/1gplwKiGrKQ-hiI7b0vtVWyBJdGSRighN/view?usp=sharing";
 
 /**
  * Set to True if you would like your video included in the course gallery.
@@ -1047,10 +1047,10 @@ export function main() {
           "Pattern match failed, no pattern matched the value.",
           {
             value: $2,
-            start: 16853,
-            end: 16902,
-            pattern_start: 16864,
-            pattern_end: 16869
+            start: 16969,
+            end: 17018,
+            pattern_start: 16980,
+            pattern_end: 16985
           }
         )
       }
